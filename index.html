@@ -61,7 +61,7 @@ const SEED={'Dry Food':'11000:SANTAP (repack 500gr)|13000:EXCEL PURPLE,EXCEL GRE
 const base={};let n=0;
 for(const k in SEED)for(const g of SEED[k].split('|')){const[h,l]=g.split(':');for(const nama of l.split(','))base['b'+n++]={nama,kat:k,harga:+h,stok:0,min:5}}
 [['Grooming','Grooming',70000],['Tambah obat tetes kutu','Grooming',25000],['Tambah lion cut','Grooming',40000],['Penitipan biasa (per hari)','Penitipan',40000],['Penitipan VIP (per hari)','Penitipan',80000]].forEach(([nama,kat,harga],i)=>base['s'+i]={nama,kat,harga,stok:0,min:0,jasa:true});
-let db,over={},log=[],tab='Jual',urut=1,cart=[],cj='',cari='',kat='',edit=null,busy=false,ready=[0,0],dari='',sampai='';
+let db,over={},log=[],tab='Jual',bayar='cash',urut=1,cart=[],cj='',cari='',kat='',edit=null,busy=false,ready=[0,0],dari='',sampai='';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),rp=x=>'Rp'+Number(x||0).toLocaleString('id-ID');
 const hari=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const all=()=>{const o={...base};for(const i in over)o[i]={...base[i],...over[i]};return o};
@@ -95,12 +95,13 @@ function render(){
   v.innerHTML=j.map(([i,b])=>`<div class="i"><div class="r"><b class="f">${esc(b.nama)}</b><button class="p" data-a="tambah" data-id="${i}">+ Pilih</button></div><div class="r">Rp<input id="h-${i}" type="number" min="0" value="${+b.harga}" aria-label="Harga ${esc(b.nama)}"><button data-a="harga" data-id="${i}">Simpan harga</button></div></div>`).join('')+'<button class="p" data-a="tab" data-id="Jual">Lihat total di menu Jual</button>'}
  else if(tab==='Masuk'){v.innerHTML=`<label>Barang<select id="mb">${opts()}</select></label><label>Jumlah<input id="mq" type="number" min="1" inputmode="numeric"></label><label>Tanggal<input id="md" type="date" value="${hari()}"></label><div class="r"><button class="p f" data-a="masuk">Simpan barang masuk</button></div>`}
  else if(tab==='Jual'){const a=all(),tot=cart.reduce((s,c)=>s+c.q*a[c.id].harga,0);
-  v.innerHTML=`${cart.map((c,x)=>`<div class="i r"><div class="f">${esc(a[c.id].nama)}<br><small>${c.q} × ${rp(a[c.id].harga)} = ${rp(c.q*a[c.id].harga)}</small></div><button data-a="kurang" data-id="${x}" aria-label="Kurangi">−</button><b>${c.q}</b><button data-a="tambah" data-id="${c.id}" aria-label="Tambah">+</button></div>`).join('')}<h1>Total ${rp(tot)}</h1><input id="jd" type="date" value="${hari()}" aria-label="Tanggal"><button class="p" style="width:100%;margin:8px 0 16px" data-a="jual" ${cart.length?'':'disabled'}>Simpan penjualan</button><input id="qj" placeholder="Cari barang yang dibeli" value="${esc(cj)}"><div id="jl"></div>`;jrows()}
- else{const l=log.filter(o=>(!dari||o.t>=dari)&&(!sampai||o.t<=sampai));
-  v.innerHTML=`<div class="r"><label class="f">Dari<input id="d1" type="date" value="${dari}"></label><label class="f">Sampai<input id="d2" type="date" value="${sampai}"></label></div><h1>Omzet ${rp(l.filter(o=>o.j==='jual'&&!o.batal).reduce((s,o)=>s+o.total,0))}</h1>${log.length>=1000?'<small>Hanya 1.000 catatan terbaru yang ditampilkan dan dihitung.</small>':''}${l.map(o=>`<div class="i"><b>${{jual:'Penjualan',masuk:'Barang masuk',koreksi:'Koreksi stok'}[o.j]}</b> <small>${esc(o.t)}${o.batal?' · dibatalkan':''}</small>${o.items.map(c=>`<br>${esc(c.n)}: ${o.j==='koreksi'&&c.q>0?'+':''}${+c.q}`).join('')}${o.j==='jual'?`<br><b>${rp(o.total)}</b> ${o.batal?'':`<button data-a="batal" data-id="${o.id}">Batalkan</button>`}`:''}</div>`).join('')||'<p>Belum ada catatan pada tanggal ini.</p>'}`}}
+  v.innerHTML=`${cart.map((c,x)=>`<div class="i r"><div class="f">${esc(a[c.id].nama)}<br><small>${c.q} × ${rp(a[c.id].harga)} = ${rp(c.q*a[c.id].harga)}</small></div><button data-a="kurang" data-id="${x}" aria-label="Kurangi">−</button><b>${c.q}</b><button data-a="tambah" data-id="${c.id}" aria-label="Tambah">+</button></div>`).join('')}<h1>Total ${rp(tot)}</h1><div class="r"><button class="f ${bayar==='cash'?'p':''}" data-a="bayar" data-id="cash">Cash</button><button class="f ${bayar==='transfer'?'p':''}" data-a="bayar" data-id="transfer">Transfer</button></div><input id="jd" type="date" value="${hari()}" aria-label="Tanggal"><button class="p" style="width:100%;margin:8px 0 16px" data-a="jual" ${cart.length?'':'disabled'}>Simpan penjualan</button><input id="qj" placeholder="Cari barang yang dibeli" value="${esc(cj)}"><div id="jl"></div>`;jrows()}
+ else{const l=log.filter(o=>(!dari||o.t>=dari)&&(!sampai||o.t<=sampai));const om=k=>l.filter(o=>o.j==='jual'&&!o.batal&&(!k||(k==='t')===(o.bayar==='transfer'))).reduce((s,o)=>s+o.total,0);
+  v.innerHTML=`<div class="r"><label class="f">Dari<input id="d1" type="date" value="${dari}"></label><label class="f">Sampai<input id="d2" type="date" value="${sampai}"></label></div><h1>Omzet ${rp(om())}</h1><p style="text-align:center"><small>Cash ${rp(om('c'))} · Transfer ${rp(om('t'))}</small></p>${log.length>=1000?'<small>Hanya 1.000 catatan terbaru yang ditampilkan dan dihitung.</small>':''}${l.map(o=>`<div class="i"><b>${{jual:'Penjualan',masuk:'Barang masuk',koreksi:'Koreksi stok'}[o.j]}</b> <small>${esc(o.t)}${o.batal?' · dibatalkan':''}</small>${o.items.map(c=>`<br>${esc(c.n)}: ${o.j==='koreksi'&&c.q>0?'+':''}${+c.q}`).join('')}${o.j==='jual'?`<br><b>${rp(o.total)}</b>${o.bayar?' · '+(o.bayar==='transfer'?'Transfer':'Cash'):''} ${o.batal?'':`<button data-a="batal" data-id="${o.id}">Batalkan</button>`}`:''}</div>`).join('')||'<p>Belum ada catatan pada tanggal ini.</p>'}`}}
 const val=i=>$('#'+i).value,num=i=>Math.floor(+val(i));
 const act={
  urut:x=>{urut=+x;render()},
+ bayar:x=>{const d=$('#jd').value;bayar=x;render();$('#jd').value=d},
  tab:id=>{tab=id;edit=null;say('');render();const v=$('#v');v.classList.remove('in');void v.offsetWidth;v.classList.add('in')},
  edit:id=>{edit=id==='baru'?'n'+Date.now():id;render()},
  tutup:()=>{edit=null;render()},
@@ -123,7 +124,7 @@ const act={
   for(const c of cart){const b=await fresh(c.id);if(!b.jasa&&(b.hapus||b.stok<c.q))fail('Stok '+b.nama+' tidak cukup.');bs.push([c,b])}
   const items=bs.map(([c,b])=>({id:c.id,n:b.nama,q:c.q,h:b.harga}));
   for(const[c,b]of bs)if(!b.jasa)await saveB(c.id,{...b,stok:b.stok-c.q});
-  await addLog({t,j:'jual',items,total:items.reduce((s,i)=>s+i.q*i.h,0)});cart=[];return'Penjualan tersimpan'}),
+  await addLog({t,j:'jual',bayar,items,total:items.reduce((s,i)=>s+i.q*i.h,0)});cart=[];bayar='cash';return'Penjualan tersimpan'}),
  batal:(id,el)=>{if(!el.dataset.ok){el.dataset.ok=1;el.textContent='Ketuk lagi untuk batalkan';return}
   run(async()=>{const s=await db.doc('log/'+id).get(),o=s.data();if(o.batal)fail('Sudah dibatalkan.');
    await db.doc('log/'+id).set({...o,batal:true});
@@ -136,6 +137,7 @@ render();
  if(!window.firebase)return say('Gagal memuat Firebase. Cek internet lalu muat ulang.');
  if(FB.apiKey.startsWith('ISI'))return say('Konfigurasi Firebase belum diisi di dalam file.');
  firebase.initializeApp(FB);const auth=firebase.auth();
+ await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
  $('#lb').onclick=()=>{$('#lm').textContent='';auth.signInWithEmailAndPassword($('#le').value.trim().toLowerCase()+'@catzone.id',$('#lp').value).catch(()=>{$('#lm').textContent='Gagal masuk. Cek username, kata sandi, dan internet.'})};
  $('#out').onclick=()=>auth.signOut().then(()=>location.reload());
  await new Promise(ok=>auth.onAuthStateChanged(u=>{$('#login').hidden=!!u;if(u)ok()}));
